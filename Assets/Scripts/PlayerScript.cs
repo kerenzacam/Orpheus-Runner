@@ -46,7 +46,8 @@ public class PlayerScript : MonoBehaviour
         horizontalInput = Input.GetAxis("Horizontal");
 
         // No jumping mid-slide (you'd hit the overhang anyway).
-        if (Input.GetButtonDown("Jump") && !isJumping && !isSliding)
+        bool jumpPressed = Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
+        if (jumpPressed && !isJumping && !isSliding)
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpPower);
             isJumping = true;
