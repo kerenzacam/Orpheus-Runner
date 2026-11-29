@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine.InputSystem;
 using UnityEngine;
 
 // Builds a new random layout of platforms and overhangs every time the scene starts.
@@ -47,7 +48,8 @@ public class LevelGenerator : MonoBehaviour
     void Update()
     {
         // Handy while testing: press R to roll a new level.
-        if (Input.GetKeyDown(KeyCode.R))
+        //if (Input.GetKeyDown(KeyCode.R)) -- depracted
+        if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
         {
             Generate();
         }
