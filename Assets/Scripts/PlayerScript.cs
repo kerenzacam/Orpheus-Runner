@@ -20,8 +20,8 @@ public class PlayerScript : MonoBehaviour
     [SerializeField] private float doubtPerSecond = 10f;
 
     [Header("Slide")]
-    [SerializeField] private KeyCode slideKey = KeyCode.S;
-    [SerializeField] private KeyCode altSlideKey = KeyCode.DownArrow;
+    //[SerializeField] private KeyCode slideKey = KeyCode.S;
+    //[SerializeField] private KeyCode altSlideKey = KeyCode.DownArrow;
     [SerializeField] private float slideSpeed = 10f;       // faster than running
     [SerializeField] private float slideDuration = 0.5f;   // 10 * 0.5 = 5 units, enough to clear a 3.5-wide overhang
     [SerializeField] private float slideHeight = 0.4f;     // local collider height; at scale 2 that's 0.8 units, under the 1.2 gap
@@ -58,7 +58,8 @@ public class PlayerScript : MonoBehaviour
         horizontalInput = moveAction.ReadValue<Vector2>().x;
 
         // No jumping mid-slide (you'd hit the overhang anyway).
-        bool jumpPressed = Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
+        //bool jumpPressed = Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
+        bool jumpPressed = jumpAction.WasPressedThisFrame();
         if (jumpPressed && !isJumping && !isSliding)
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpPower);
@@ -66,7 +67,8 @@ public class PlayerScript : MonoBehaviour
         }
 
         // Slide: only on the ground and only while actually moving.
-        bool slidePressed = Input.GetKeyDown(slideKey) || Input.GetKeyDown(altSlideKey);
+        //bool slidePressed = Input.GetKeyDown(slideKey) || Input.GetKeyDown(altSlideKey);
+        bool slidePressed = slideAction.WasPressedThisFrame();
         if (slidePressed && !isJumping && !isSliding && Mathf.Abs(horizontalInput) > 0.1f)
         {
             StartSlide();
