@@ -115,3 +115,6 @@ InitTestScene*.unity*
 
 # CLAUDE.md
 CLAUDE.md
+
+# User-specific files
+.vscode/settings.json
