@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class PlayerScript : MonoBehaviour
 {
@@ -11,6 +12,11 @@ public class PlayerScript : MonoBehaviour
     private SpriteRenderer sr;
     private Animator anim;
     private DoubtMeter doubtMeter;
+
+    private InputAction moveAction;
+    private InputAction jumpAction;
+    private InputAction slideAction;
+
     [SerializeField] private float doubtPerSecond = 10f;
 
     [Header("Slide")]
@@ -38,12 +44,18 @@ public class PlayerScript : MonoBehaviour
         // Remember the normal standing collider so we can restore it after a slide.
         standSize = box.size;
         standOffset = box.offset;
+
+        // Look up our actions from the project-wide Input Actions asset.
+        moveAction = InputSystem.actions.FindAction("Player/Move");
+        jumpAction = InputSystem.actions.FindAction("Player/Jump");
+        slideAction = InputSystem.actions.FindAction("Player/Slide");
     }
 
     // Update is called once per frame
     void Update()
     {
-        horizontalInput = Input.GetAxis("Horizontal");
+        //horizontalInput = Input.GetAxis("Horizontal");
+        horizontalInput = moveAction.ReadValue<Vector2>().x;
 
         // No jumping mid-slide (you'd hit the overhang anyway).
         bool jumpPressed = Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
