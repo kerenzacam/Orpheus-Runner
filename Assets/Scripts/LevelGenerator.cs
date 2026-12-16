@@ -18,7 +18,7 @@ public class LevelGenerator : MonoBehaviour
 
     [Header("Hurdles (all identical)")]
     public float hurdleHeight = 1.2f;
-    public float hurdleWidth = 0.8f;
+    public float hurdleWidth = 8f;
     // Safety net: the height is capped to this fraction of the player's real jump.
     [Range(0.3f, 0.8f)] public float safeHeightFraction = 0.55f;
 

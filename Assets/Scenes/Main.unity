@@ -287,7 +287,7 @@ Transform:
   m_GameObject: {fileID: 519420028}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 9.82, y: -107.79001, z: -10}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -479,7 +479,7 @@ SpriteRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 4294967295
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: a97c105638bdf8b4a8650670310a4cd3, type: 2}
@@ -503,7 +503,7 @@ SpriteRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 795173617
   m_SortingLayer: -1
-  m_SortingOrder: 0
+  m_SortingOrder: 1
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: 440d53dafa50aa24daf92fa65e81baca, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
@@ -1825,21 +1825,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelGenerator
   hurdlePrefab: {fileID: 6402857159976870481, guid: c759fc168ba153344addafaa98e6db39, type: 3}
-  overhangPrefab: {fileID: 6402857159976870481, guid: 06d7b0c2259a63246b77d5d9d16194d8, type: 3}
   startX: 12
   endX: 295
   floorY: -109.3
-  ceilingY: -75
+  hurdleHeight: 1.2
+  hurdleWidth: 0.8
   safeHeightFraction: 0.55
-  minHurdleHeight: 0.6
-  maxHurdleHeight: 1.5
-  minHurdleWidth: 0.5
-  maxHurdleWidth: 1.2
-  overhangChance: 0.2
-  overhangThickness: 3.5
-  overhangClearance: 1.2
-  minGap: 1.5
-  maxGap: 4.5
+  minObstaclesPerGroup: 1
+  maxObstaclesPerGroup: 2
+  minObstacleSpacing: 9
+  maxObstacleSpacing: 15
+  minOpenLength: 25
+  maxOpenLength: 40
+  maxHurdlesPerOpenArea: 1
+  openAreaHurdleChance: 0.5
+  openAreaEdgeMargin: 6
   randomSeedEachPlay: 1
   seed: 12345
 --- !u!4 &1673502321
@@ -2167,11 +2167,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   doubtPerSecond: 10
-  slideKey: 115
-  altSlideKey: 274
-  slideSpeed: 10
-  slideDuration: 0.5
-  slideHeight: 0.4
+  jumpPower: 13
+  gravityScale: 3
+  fallMultiplier: 1.5
+  lowJumpMultiplier: 2
+  maxFallSpeed: 20
+  coyoteTime: 0.1
+  jumpBufferTime: 0.1
 --- !u!95 &1919684574
 Animator:
   serializedVersion: 7
