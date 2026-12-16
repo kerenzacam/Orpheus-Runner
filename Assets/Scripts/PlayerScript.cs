@@ -14,16 +14,17 @@ public class PlayerScript : MonoBehaviour
 
     private InputAction moveAction;
     private InputAction jumpAction;
-    private InputAction slideAction;
 
     [SerializeField] private float doubtPerSecond = 10f;
 
-    [Header("Slide")]
-    //[SerializeField] private KeyCode slideKey = KeyCode.S;
-    //[SerializeField] private KeyCode altSlideKey = KeyCode.DownArrow;
-    [SerializeField] private float slideSpeed = 10f;       // faster than running
-    [SerializeField] private float slideDuration = 0.5f;   // 10 * 0.5 = 5 units, enough to clear a 3.5-wide overhang
-    [SerializeField] private float slideHeight = 0.4f;     // local collider height; at scale 2 that's 0.8 units, under the 1.2 gap
+    [Header("Jump")]
+    [SerializeField] private float jumpPower = 13f;         // with gravityScale 3: full jump peaks ~2.9 units
+    [SerializeField] private float gravityScale = 3f;       // heavier = snappier, less floaty
+    [SerializeField] private float fallMultiplier = 1.5f;   // fall faster than you rise
+    [SerializeField] private float lowJumpMultiplier = 2f;  // release jump early = short hop
+    [SerializeField] private float maxFallSpeed = 20f;
+    [SerializeField] private float coyoteTime = 0.1f;       // can still jump just after running off an edge
+    [SerializeField] private float jumpBufferTime = 0.1f;   // jump pressed just before landing still counts
 
     // How high a full (held) jump goes, from the current Inspector values.
     public float MaxJumpHeight => jumpPower * jumpPower / (2f * -Physics2D.gravity.y * gravityScale);
@@ -41,34 +42,29 @@ public class PlayerScript : MonoBehaviour
         box = GetComponent<BoxCollider2D>();
         doubtMeter = FindFirstObjectByType<DoubtMeter>();
 
-        // Remember the normal standing collider so we can restore it after a slide.
-        standSize = box.size;
-        standOffset = box.offset;
+        rb.gravityScale = gravityScale;
+
+        // Zero friction so the player can't stick to the side of a hurdle.
+        rb.sharedMaterial = new PhysicsMaterial2D("PlayerNoFriction") { friction = 0f, bounciness = 0f };
 
         // Look up our actions from the project-wide Input Actions asset.
         moveAction = InputSystem.actions.FindAction("Player/Move");
         jumpAction = InputSystem.actions.FindAction("Player/Jump");
-        slideAction = InputSystem.actions.FindAction("Player/Slide");
     }
 
     void Update()
     {
-        //horizontalInput = Input.GetAxis("Horizontal");
         horizontalInput = moveAction.ReadValue<Vector2>().x;
+        isGrounded = CheckGrounded();
 
-        // No jumping mid-slide (you'd hit the overhang anyway).
-        //bool jumpPressed = Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
+        // Coyote time + jump buffer make jumps feel forgiving instead of eating inputs.
+        coyoteTimer = isGrounded ? coyoteTime : coyoteTimer - Time.deltaTime;
+
         bool jumpPressed = jumpAction.WasPressedThisFrame();
-        if (jumpPressed && !isJumping && !isSliding)
-        {
-            rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpPower);
-            isJumping = true;
-        }
+        jumpHeld = jumpAction.IsPressed();
+        jumpBufferTimer = jumpPressed ? jumpBufferTime : jumpBufferTimer - Time.deltaTime;
 
-        // Slide: only on the ground and only while actually moving.
-        //bool slidePressed = Input.GetKeyDown(slideKey) || Input.GetKeyDown(altSlideKey);
-        bool slidePressed = slideAction.WasPressedThisFrame();
-        if (slidePressed && !isJumping && !isSliding && Mathf.Abs(horizontalInput) > 0.1f)
+        if (jumpBufferTimer > 0f && coyoteTimer > 0f)
         {
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpPower);
             jumpBufferTimer = 0f;
