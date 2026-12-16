@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine.InputSystem;
 using UnityEngine;
 
 // Builds the level along the floor every time the scene starts:
@@ -53,7 +54,9 @@ public class LevelGenerator : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.R))
+        // Handy while testing: press R to roll a new level.
+        //if (Input.GetKeyDown(KeyCode.R)) -- depracted
+        if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
         {
             Generate();
         }

@@ -112,3 +112,9 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# CLAUDE.md
+CLAUDE.md
+
+# User-specific files
+.vscode/settings.json
