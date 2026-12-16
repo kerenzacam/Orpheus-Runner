@@ -2,43 +2,50 @@ using System.Collections.Generic;
 using UnityEngine.InputSystem;
 using UnityEngine;
 
-// Builds a new random layout of platforms and overhangs every time the scene starts.
-// Put this on an empty GameObject in Main and drag your Platform and Overhang prefabs into the slots.
+// Builds the level along the floor every time the scene starts:
+// small groups of identical hurdles, separated by long open areas
+// where enemies can be spawned (open areas can also have the odd hurdle).
+// Press R in Play mode to reroll.
 public class LevelGenerator : MonoBehaviour
 {
-    [Header("Prefabs")]
-    public GameObject platformPrefab;
-    public GameObject overhangPrefab;
+    [Header("Prefab (must be SOLID - no one-way PlatformEffector2D)")]
+    public GameObject hurdlePrefab;
 
     [Header("Level bounds (world units, matched to your Main scene)")]
     public float startX = 12f;       // keep the spawn area clear (player starts at x ~5.8)
     public float endX = 295f;        // stop before the right wall (x ~302)
     public float floorY = -109.3f;   // top surface of the Floor
-    public float ceilingY = -75f;    // top of the side walls
 
-    [Header("Platforms")]
-    public float minPlatformWidth = 3f;
-    public float maxPlatformWidth = 7f;
-    public float platformThickness = 0.5f;
-    public float minGap = 1.5f;      // horizontal space between pieces
-    public float maxGap = 4.5f;      // player can clear ~11 units at full speed, so this is safe
-    public float maxStepUp = 2.5f;   // jump apex is ~3.2 units (jumpPower 8, gravity 1)
-    public float maxStepDown = 3f;
-    public float minPlatformHeight = 1.5f;  // height of a platform's top above the floor
-    public float maxPlatformHeight = 8f;
+    [Header("Hurdles (all identical)")]
+    public float hurdleHeight = 1.2f;
+    public float hurdleWidth = 0.8f;
+    // Safety net: the height is capped to this fraction of the player's real jump.
+    [Range(0.3f, 0.8f)] public float safeHeightFraction = 0.55f;
 
-    [Header("Overhangs")]
-    [Range(0f, 1f)] public float overhangChance = 0.2f;
-    public float overhangThickness = 3.5f;
-    // Fixed gap under every overhang. The player stands ~2 units tall, so this is
-    // too low to walk under — they'll have to slide. Make the slide collider shorter than this.
-    public float overhangClearance = 1.2f;
+    [Header("Hurdle groups")]
+    public int minObstaclesPerGroup = 1;
+    public int maxObstaclesPerGroup = 2;
+    public float minObstacleSpacing = 9f;    // space between hurdles inside a group
+    public float maxObstacleSpacing = 15f;
+
+    [Header("Open areas (for enemies)")]
+    public float minOpenLength = 25f;
+    public float maxOpenLength = 40f;
+
+    [Header("Hurdles inside open areas")]
+    public int maxHurdlesPerOpenArea = 1;                     // 0 = keep open areas empty
+    [Range(0f, 1f)] public float openAreaHurdleChance = 0.5f; // chance for each possible hurdle
+    public float openAreaEdgeMargin = 6f;                     // keep the start/end of each area clear
 
     [Header("Randomness")]
     public bool randomSeedEachPlay = true;
     public int seed = 12345;           // untick randomSeedEachPlay and type a seed to replay a level
 
+    // Each open area as (startX, endX). Use this later to place enemies.
+    public List<Vector2> OpenAreas { get; } = new List<Vector2>();
+
     private readonly List<GameObject> spawned = new List<GameObject>();
+    private readonly List<float> hurdleXs = new List<float>();  // every hurdle's x, so enemies avoid them
 
     void Start()
     {
@@ -66,58 +73,93 @@ public class LevelGenerator : MonoBehaviour
         Random.InitState(seed);
         Debug.Log("Level seed: " + seed);
 
+        // Never spawn a hurdle the player can't jump over.
+        float height = hurdleHeight;
+        PlayerScript player = FindFirstObjectByType<PlayerScript>();
+        if (player != null)
+            height = Mathf.Min(hurdleHeight, player.MaxJumpHeight * safeHeightFraction);
+
         float x = startX;
-        float lastHeight = 0f;   // height of the last surface above the floor (0 = the floor itself)
+        bool hurdlesNext = true;
 
         while (x < endX)
         {
-            if (Random.value < overhangChance)
+            if (hurdlesNext)
             {
-                if (x + overhangThickness > endX) break;
-
-                SpawnOverhang(x + overhangThickness / 2f, overhangClearance);
-
-                // The player slides under an overhang on the floor, so the next platform starts low.
-                lastHeight = 0f;
-                x += overhangThickness + Random.Range(minGap, maxGap);
-                continue;
+                int count = Random.Range(minObstaclesPerGroup, maxObstaclesPerGroup + 1);
+                for (int i = 0; i < count && x < endX; i++)
+                {
+                    if (i > 0) x += Random.Range(minObstacleSpacing, maxObstacleSpacing);
+                    if (x + hurdleWidth > endX) { x = endX; break; }
+                    SpawnHurdle(x + hurdleWidth / 2f, height);
+                    x += hurdleWidth;
+                }
+                // Breathing room after the group before the open area starts.
+                x += Random.Range(minObstacleSpacing, maxObstacleSpacing);
+            }
+            else
+            {
+                float start = x;
+                float end = Mathf.Min(x + Random.Range(minOpenLength, maxOpenLength), endX);
+                if (end - start >= minOpenLength * 0.5f)   // skip a tiny leftover at the very end
+                {
+                    OpenAreas.Add(new Vector2(start, end));
+                    SpawnHurdlesInOpenArea(start, end, height);
+                }
+                x = end;
             }
 
-            float width = Random.Range(minPlatformWidth, maxPlatformWidth);
-            if (x + width > endX) break;
-
-            // Each platform is a small, jumpable step up or down from the last one.
-            float height = lastHeight + Random.Range(-maxStepDown, maxStepUp);
-            height = Mathf.Clamp(height, minPlatformHeight, maxPlatformHeight);
-
-            SpawnPlatform(x + width / 2f, height, width);
-
-            lastHeight = height;
-            x += width + Random.Range(minGap, maxGap);
+            hurdlesNext = !hurdlesNext;
         }
     }
 
-    void SpawnPlatform(float centerX, float heightAboveFloor, float width)
+    void SpawnHurdlesInOpenArea(float start, float end, float height)
     {
-        // heightAboveFloor is where the platform's top surface sits.
-        float centerY = floorY + heightAboveFloor - platformThickness / 2f;
-        GameObject p = Instantiate(platformPrefab, new Vector3(centerX, centerY, 0f), Quaternion.identity, transform);
-        p.transform.localScale = new Vector3(width, platformThickness, 1f);
-        spawned.Add(p);
+        float from = start + openAreaEdgeMargin;
+        float to = end - openAreaEdgeMargin - hurdleWidth;
+        if (to <= from || maxHurdlesPerOpenArea <= 0) return;
+
+        // Split the usable stretch into equal slots and only use the middle half of each,
+        // so hurdles in the same area are never bunched together.
+        float slotLen = (to - from) / maxHurdlesPerOpenArea;
+        for (int i = 0; i < maxHurdlesPerOpenArea; i++)
+        {
+            if (Random.value >= openAreaHurdleChance) continue;
+            float slotStart = from + i * slotLen;
+            float hx = Random.Range(slotStart + slotLen * 0.25f, slotStart + slotLen * 0.75f);
+            SpawnHurdle(hx + hurdleWidth / 2f, height);
+        }
     }
 
-    void SpawnOverhang(float centerX, float clearance)
+    // A random spot on the floor inside an open area, not on top of a hurdle.
+    public Vector3 RandomPointInOpenArea(float clearance = 1.5f)
     {
-        // Hangs from the ceiling down to (floor + clearance).
-        float bottom = floorY + clearance;
-        float length = ceilingY - bottom;
-        float centerY = bottom + length / 2f;
+        if (OpenAreas.Count == 0) return new Vector3(startX, floorY, 0f);
 
-        // Rotation is forced to zero, so the prefab's -89 degree tilt doesn't matter:
-        // x scale = thickness, y scale = how far it hangs down.
-        GameObject o = Instantiate(overhangPrefab, new Vector3(centerX, centerY, 0f), Quaternion.identity, transform);
-        o.transform.localScale = new Vector3(overhangThickness, length, 1f);
-        spawned.Add(o);
+        float px = startX;
+        for (int tries = 0; tries < 20; tries++)
+        {
+            Vector2 area = OpenAreas[Random.Range(0, OpenAreas.Count)];
+            px = Random.Range(area.x, area.y);
+            if (!IsNearHurdle(px, clearance)) break;
+        }
+        return new Vector3(px, floorY, 0f);
+    }
+
+    bool IsNearHurdle(float px, float clearance)
+    {
+        foreach (float hx in hurdleXs)
+            if (Mathf.Abs(px - hx) < hurdleWidth / 2f + clearance) return true;
+        return false;
+    }
+
+    void SpawnHurdle(float centerX, float height)
+    {
+        float centerY = floorY + height / 2f;   // sits on the floor
+        GameObject h = Instantiate(hurdlePrefab, new Vector3(centerX, centerY, 0f), Quaternion.identity, transform);
+        h.transform.localScale = new Vector3(hurdleWidth, height, 1f);
+        spawned.Add(h);
+        hurdleXs.Add(centerX);
     }
 
     void Clear()
@@ -127,5 +169,18 @@ public class LevelGenerator : MonoBehaviour
             if (go != null) Destroy(go);
         }
         spawned.Clear();
+        hurdleXs.Clear();
+        OpenAreas.Clear();
+    }
+
+    // Shows the open areas as green boxes in the Scene view while playing.
+    void OnDrawGizmos()
+    {
+        Gizmos.color = new Color(0f, 1f, 0f, 0.35f);
+        foreach (Vector2 a in OpenAreas)
+        {
+            Vector3 center = new Vector3((a.x + a.y) / 2f, floorY + 2f, 0f);
+            Gizmos.DrawCube(center, new Vector3(a.y - a.x, 4f, 0.1f));
+        }
     }
 }

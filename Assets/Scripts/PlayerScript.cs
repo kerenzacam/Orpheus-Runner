@@ -5,12 +5,11 @@ public class PlayerScript : MonoBehaviour
 {
     private float horizontalInput;
     private float moveSpeed = 7f;
-    private float jumpPower = 8f;
     private bool isFacingRight = true;
-    private bool isJumping = false;
     private Rigidbody2D rb;
     private SpriteRenderer sr;
     private Animator anim;
+    private BoxCollider2D box;
     private DoubtMeter doubtMeter;
 
     private InputAction moveAction;
@@ -26,13 +25,14 @@ public class PlayerScript : MonoBehaviour
     [SerializeField] private float slideDuration = 0.5f;   // 10 * 0.5 = 5 units, enough to clear a 3.5-wide overhang
     [SerializeField] private float slideHeight = 0.4f;     // local collider height; at scale 2 that's 0.8 units, under the 1.2 gap
 
-    private bool isSliding = false;
-    private float slideTimer = 0f;
-    private BoxCollider2D box;
-    private Vector2 standSize;
-    private Vector2 standOffset;
+    // How high a full (held) jump goes, from the current Inspector values.
+    public float MaxJumpHeight => jumpPower * jumpPower / (2f * -Physics2D.gravity.y * gravityScale);
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    private bool isGrounded;
+    private bool jumpHeld;
+    private float coyoteTimer;
+    private float jumpBufferTimer;
+
     void Start()
     {
         anim = GetComponent<Animator>();
@@ -51,7 +51,6 @@ public class PlayerScript : MonoBehaviour
         slideAction = InputSystem.actions.FindAction("Player/Slide");
     }
 
-    // Update is called once per frame
     void Update()
     {
         //horizontalInput = Input.GetAxis("Horizontal");
@@ -71,28 +70,15 @@ public class PlayerScript : MonoBehaviour
         bool slidePressed = slideAction.WasPressedThisFrame();
         if (slidePressed && !isJumping && !isSliding && Mathf.Abs(horizontalInput) > 0.1f)
         {
-            StartSlide();
+            rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpPower);
+            jumpBufferTimer = 0f;
+            coyoteTimer = 0f;
         }
 
-        if (isSliding)
-        {
-            slideTimer -= Time.deltaTime;
-            // Only stand back up once the timer is done AND there's room above our head,
-            // so the player never gets stuck inside an overhang.
-            if (slideTimer <= 0f && CanStandUp())
-            {
-                EndSlide();
-            }
-        }
-        else
-        {
-            FlipSprite();   // can't turn around mid-slide
-        }
+        FlipSprite();
 
-        float xSpeed = rb.linearVelocity.x;
-        anim.SetFloat("Speed", Mathf.Abs(xSpeed));
-        anim.SetBool("IsJumping", isJumping);
-        anim.SetBool("IsSliding", isSliding);
+        anim.SetFloat("Speed", Mathf.Abs(rb.linearVelocity.x));
+        anim.SetBool("IsJumping", !isGrounded);
 
         if (!isFacingRight && doubtMeter != null)
         {
@@ -102,51 +88,32 @@ public class PlayerScript : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (isSliding)
-        {
-            float dir = isFacingRight ? 1f : -1f;
-            rb.linearVelocity = new Vector2(dir * slideSpeed, rb.linearVelocity.y);
-        }
-        else
-        {
-            rb.linearVelocity = new Vector2(horizontalInput * moveSpeed, rb.linearVelocity.y);
-        }
+        Vector2 v = rb.linearVelocity;
+        v.x = horizontalInput * moveSpeed;
+
+        // Snappier arc: extra gravity on the way down, and when jump is released early.
+        float g = Physics2D.gravity.y * rb.gravityScale * Time.fixedDeltaTime;
+        if (v.y < 0f)
+            v.y += g * (fallMultiplier - 1f);
+        else if (v.y > 0f && !jumpHeld)
+            v.y += g * (lowJumpMultiplier - 1f);
+
+        v.y = Mathf.Max(v.y, -maxFallSpeed);
+        rb.linearVelocity = v;
     }
 
-    void StartSlide()
+    bool CheckGrounded()
     {
-        isSliding = true;
-        slideTimer = slideDuration;
-
-        // Shrink the collider but keep its bottom on the floor.
-        float bottom = standOffset.y - standSize.y / 2f;
-        box.size = new Vector2(standSize.x, slideHeight);
-        box.offset = new Vector2(standOffset.x, bottom + slideHeight / 2f);
-    }
-
-    void EndSlide()
-    {
-        isSliding = false;
-        box.size = standSize;
-        box.offset = standOffset;
-    }
-
-    bool CanStandUp()
-    {
-        // Check the space the standing collider would take up (minus a sliver at the
-        // bottom so the floor doesn't count) for anything solid.
-        Vector2 scale = new Vector2(Mathf.Abs(transform.lossyScale.x), Mathf.Abs(transform.lossyScale.y));
-        Vector2 size = Vector2.Scale(standSize, scale);
-        size.y -= 0.1f;
-        Vector2 center = (Vector2)transform.position + Vector2.Scale(standOffset, scale) + Vector2.up * 0.05f;
-
-        foreach (Collider2D hit in Physics2D.OverlapBoxAll(center, size, 0f))
+        // Cast the collider a tiny bit downward and look for something we're standing ON
+        // (upward-facing surface), so touching a wall's side never counts as ground.
+        Bounds b = box.bounds;
+        Vector2 size = new Vector2(b.size.x * 0.9f, b.size.y);
+        foreach (RaycastHit2D hit in Physics2D.BoxCastAll(b.center, size, 0f, Vector2.down, 0.05f))
         {
-            if (hit == box || hit.isTrigger) continue;
-            if (hit.usedByEffector) continue;   // one-way platforms don't block standing up
-            return false;
+            if (hit.collider == box || hit.collider.isTrigger) continue;
+            if (hit.normal.y > 0.5f) return true;
         }
-        return true;
+        return false;
     }
 
     void FlipSprite()
@@ -158,11 +125,5 @@ public class PlayerScript : MonoBehaviour
             ls.x *= -1f;
             transform.localScale = ls;
         }
-    }
-
-    private void OnCollisionEnter2D(Collision2D collision)
-    {
-        if (collision.GetContact(0).normal.y > 0.5f)
-            isJumping = false;
     }
 }
