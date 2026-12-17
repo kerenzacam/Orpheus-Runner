@@ -14,6 +14,7 @@ public class PlayerScript : MonoBehaviour
 
     private InputAction moveAction;
     private InputAction jumpAction;
+    private InputAction attackAction;
 
     [SerializeField] private float doubtPerSecond = 10f;
 
@@ -50,6 +51,7 @@ public class PlayerScript : MonoBehaviour
         // Look up our actions from the project-wide Input Actions asset.
         moveAction = InputSystem.actions.FindAction("Player/Move");
         jumpAction = InputSystem.actions.FindAction("Player/Jump");
+        attackAction = InputSystem.actions.FindAction("Player/Attack");   // left mouse button
     }
 
     void Update()
@@ -69,6 +71,13 @@ public class PlayerScript : MonoBehaviour
             rb.linearVelocity = new Vector2(rb.linearVelocity.x, jumpPower);
             jumpBufferTimer = 0f;
             coyoteTimer = 0f;
+        }
+
+        // Attack on mouse click. Only on the ground and not mid-attack, so clicks
+        // don't pile up and fire later (e.g. right after landing from a jump).
+        if (attackAction.WasPressedThisFrame() && isGrounded && !IsAttacking())
+        {
+            anim.SetTrigger("Attack");
         }
 
         FlipSprite();
@@ -96,6 +105,11 @@ public class PlayerScript : MonoBehaviour
 
         v.y = Mathf.Max(v.y, -maxFallSpeed);
         rb.linearVelocity = v;
+    }
+
+    bool IsAttacking()
+    {
+        return anim.GetCurrentAnimatorStateInfo(0).IsName("Attack");
     }
 
     bool CheckGrounded()
