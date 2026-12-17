@@ -17,8 +17,7 @@ public class LevelGenerator : MonoBehaviour
     public float floorY = -109.3f;   // top surface of the Floor
 
     [Header("Hurdles (all identical)")]
-    public float hurdleHeight = 1.2f;
-    public float hurdleWidth = 8f;
+    private float hurdleWidth;
     // Safety net: the height is capped to this fraction of the player's real jump.
     [Range(0.3f, 0.8f)] public float safeHeightFraction = 0.55f;
 
@@ -73,11 +72,14 @@ public class LevelGenerator : MonoBehaviour
         Random.InitState(seed);
         Debug.Log("Level seed: " + seed);
 
-        // Never spawn a hurdle the player can't jump over.
-        float height = hurdleHeight;
+        // Hurdle size now comes from its sprite instead of scaling.
+        Bounds hb = hurdlePrefab.GetComponent<SpriteRenderer>().sprite.bounds;
+        hurdleWidth = hb.size.x * Mathf.Abs(hurdlePrefab.transform.localScale.x);
+        float height = hb.size.y * Mathf.Abs(hurdlePrefab.transform.localScale.y);
+
         PlayerScript player = FindFirstObjectByType<PlayerScript>();
-        if (player != null)
-            height = Mathf.Min(hurdleHeight, player.MaxJumpHeight * safeHeightFraction);
+        if (player != null && height > player.MaxJumpHeight * safeHeightFraction)
+            Debug.LogWarning($"Hurdle sprite is {height:F2} tall - close to the player's max jump ({player.MaxJumpHeight:F2}).");
 
         float x = startX;
         bool hurdlesNext = true;
@@ -153,11 +155,10 @@ public class LevelGenerator : MonoBehaviour
         return false;
     }
 
-    void SpawnHurdle(float centerX, float height)
+        void SpawnHurdle(float centerX, float height)
     {
-        float centerY = floorY + height / 2f;   // sits on the floor
-        GameObject h = Instantiate(hurdlePrefab, new Vector3(centerX, centerY, 0f), Quaternion.identity, transform);
-        h.transform.localScale = new Vector3(hurdleWidth, height, 1f);
+        // The sprite's pivot is at its bottom, so placing it at floorY stands it on the floor.
+        GameObject h = Instantiate(hurdlePrefab, new Vector3(centerX, floorY, 0f), Quaternion.identity, transform);
         spawned.Add(h);
         hurdleXs.Add(centerX);
     }
