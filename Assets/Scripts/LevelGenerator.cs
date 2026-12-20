@@ -18,6 +18,8 @@ public class LevelGenerator : MonoBehaviour
 
     [Header("Hurdles (all identical)")]
     private float hurdleWidth;
+    // Raise (or lower, if negative) every hurdle by this many units above the floor.
+    public float hurdleYOffset = 0f;
     // Safety net: the height is capped to this fraction of the player's real jump.
     [Range(0.3f, 0.8f)] public float safeHeightFraction = 0.55f;
 
@@ -78,8 +80,9 @@ public class LevelGenerator : MonoBehaviour
         float height = hb.size.y * Mathf.Abs(hurdlePrefab.transform.localScale.y);
 
         PlayerScript player = FindFirstObjectByType<PlayerScript>();
-        if (player != null && height > player.MaxJumpHeight * safeHeightFraction)
-            Debug.LogWarning($"Hurdle sprite is {height:F2} tall - close to the player's max jump ({player.MaxJumpHeight:F2}).");
+        float clearHeight = height + Mathf.Max(0f, hurdleYOffset);   // what the player actually has to jump over
+        if (player != null && clearHeight > player.MaxJumpHeight * safeHeightFraction)
+            Debug.LogWarning($"Hurdle top is {clearHeight:F2} above the floor - close to the player's max jump ({player.MaxJumpHeight:F2}).");
 
         float x = startX;
         bool hurdlesNext = true;
@@ -157,8 +160,9 @@ public class LevelGenerator : MonoBehaviour
 
         void SpawnHurdle(float centerX, float height)
     {
-        // The sprite's pivot is at its bottom, so placing it at floorY stands it on the floor.
-        GameObject h = Instantiate(hurdlePrefab, new Vector3(centerX, floorY, 0f), Quaternion.identity, transform);
+        // The sprite's pivot is at its bottom, so placing it at floorY stands it on the floor;
+        // hurdleYOffset lifts it from there.
+        GameObject h = Instantiate(hurdlePrefab, new Vector3(centerX, floorY + hurdleYOffset, 0f), Quaternion.identity, transform);
         spawned.Add(h);
         hurdleXs.Add(centerX);
     }
